@@ -1,0 +1,343 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>KPI Inspector: Good vs Bad KPIs and KRAs</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --blue:#1763A0; --blue-d:#0B3B60; --teal:#007A87; --card:#EAF1F8; --line:#D5E2EE;
+    --light:#6AA2C6; --ink:#1F2A37; --muted:#5B6B7C; --good:#1E8E5A; --bad:#C0392B; --gold:#E0A100;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%}
+  body{font-family:Montserrat,"Segoe UI",Arial,sans-serif;color:var(--ink);background:#fff;display:flex;flex-direction:column;min-height:100vh}
+  header{background:var(--blue);color:#fff;display:flex;align-items:center;justify-content:space-between;padding:18px 40px}
+  header .mod{font-size:20px;font-weight:500}
+  header .brand{text-align:right;line-height:1.05}
+  header .brand b{font-size:24px;font-weight:800;letter-spacing:.5px;display:block}
+  header .brand span{font-size:12px;font-weight:600}
+  footer{background:var(--light);color:var(--blue-d);padding:12px 40px;font-size:14px;display:flex;justify-content:space-between}
+  main{flex:1;padding:28px 40px 32px;max-width:1180px;width:100%;margin:0 auto}
+  h1{color:var(--blue);font-weight:500;font-size:40px;margin:0 0 6px}
+  .sub{color:var(--blue);font-size:17px;margin:0 0 24px}
+  .hud{display:flex;gap:12px;align-items:center;margin-bottom:18px;flex-wrap:wrap}
+  .pill{background:var(--card);border-radius:20px;padding:7px 14px;font-size:14px;font-weight:600;color:var(--blue-d)}
+  .pill.lv{color:#fff;background:var(--teal)}
+  .bar{flex:1;min-width:160px;height:8px;background:var(--line);border-radius:6px;overflow:hidden}
+  .bar i{display:block;height:100%;background:var(--teal);width:0;transition:width .4s}
+  .grid{display:grid;grid-template-columns:1.25fr 1fr;gap:28px;align-items:start}
+  .q{border-top:6px solid var(--teal);background:var(--card);border-radius:0 0 14px 14px;padding:26px 28px}
+  .tag{font-size:13px;font-weight:700;color:var(--blue-d);letter-spacing:.6px;text-transform:uppercase;margin-bottom:10px}
+  .stmt{font-size:23px;line-height:1.35;font-weight:600;margin:0 0 22px}
+  .ctx{font-size:15px;color:var(--muted);margin:-10px 0 18px;line-height:1.45}
+  .opts{display:flex;flex-direction:column;gap:10px}
+  .opts.row{flex-direction:row;flex-wrap:wrap}
+  button{font-family:inherit;cursor:pointer}
+  .opt{background:#fff;border:2px solid var(--line);border-radius:10px;padding:13px 16px;font-size:16px;font-weight:500;text-align:left;color:var(--ink);transition:.15s}
+  .opts.row .opt{flex:1;text-align:center;font-weight:700;font-size:18px;padding:16px}
+  .opt:hover:not(:disabled){border-color:var(--blue);background:#F5F9FD}
+  .opt:disabled{cursor:default}
+  .opt.ok,.opt.ok:disabled{border-color:var(--good)!important;background:#D6F0E2!important;color:#14603D}
+  .opt.no,.opt.no:disabled{border-color:var(--bad)!important;background:#F8DAD6!important;color:#8E2A20}
+  .crit{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px}
+  .crit .opt{font-size:14px;padding:9px 12px;font-weight:600}
+  .fb{margin-top:18px;border-radius:10px;padding:16px 18px;font-size:15px;line-height:1.5;display:none;background:#fff;border-left:6px solid var(--teal)}
+  .fb.show{display:block}
+  .fb b.v{display:block;font-size:16px;margin-bottom:4px}
+  .fb.good b.v{color:var(--good)} .fb.bad b.v{color:var(--bad)}
+  .next{margin-top:16px;background:var(--blue);color:#fff;border:0;border-radius:10px;padding:13px 26px;font-size:16px;font-weight:700;display:none}
+  .next.show{display:inline-block}
+  .next:hover{background:var(--blue-d)}
+  .side h3{font-size:14px;letter-spacing:.6px;text-transform:uppercase;color:var(--blue-d);margin:4px 0 12px}
+  .side ul{list-style:none;margin:0;padding:0}
+  .side li{display:flex;gap:12px;align-items:center;padding:12px 0;border-bottom:1px solid var(--line);font-size:16px;color:var(--blue)}
+  .side li .dot{width:20px;height:20px;border:2px solid var(--blue);border-radius:50%;flex:none}
+  .side li.hit .dot{background:var(--teal);border-color:var(--teal)}
+  .side .rule{margin-top:18px;background:var(--card);border-radius:12px;padding:16px;font-size:15px;line-height:1.45}
+  .side .rule b{color:var(--blue-d)}
+  .kra-def{margin-top:14px;font-size:14px;color:var(--muted);line-height:1.5}
+  .start{max-width:880px}
+  .rounds{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin:22px 0 26px}
+  .rcard{background:var(--card);border-radius:12px;padding:18px;border-top:5px solid var(--teal)}
+  .rcard b{display:block;color:var(--blue-d);margin-bottom:6px;font-size:16px}
+  .rcard span{font-size:14px;color:var(--muted);line-height:1.45}
+  .field{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-bottom:18px;font-size:15px}
+  .field input:not([type=checkbox]){font-family:inherit;font-size:16px;padding:10px 12px;border:2px solid var(--line);border-radius:8px;min-width:260px}
+  .field label{display:flex;gap:8px;align-items:center;cursor:pointer}
+  .big{background:var(--blue);color:#fff;border:0;border-radius:12px;padding:16px 34px;font-size:18px;font-weight:700}
+  .big:hover{background:var(--blue-d)}
+  .timer{font-variant-numeric:tabular-nums}
+  .timer.low{background:#FBEAE8;color:var(--bad)}
+  .end .score{font-size:64px;font-weight:800;color:var(--blue);margin:6px 0}
+  .badge{display:inline-block;background:var(--teal);color:#fff;border-radius:24px;padding:8px 18px;font-weight:700;margin-bottom:18px}
+  .rev{margin-top:20px;border-collapse:collapse;width:100%;font-size:14px}
+  .rev td,.rev th{padding:9px 10px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+  .rev th{color:var(--blue-d);font-size:13px;text-transform:uppercase;letter-spacing:.5px}
+  .rev .y{color:var(--good);font-weight:700}.rev .n{color:var(--bad);font-weight:700}
+  .mode{display:flex;gap:10px;margin:0 0 16px}
+  .modebtn{border:2px solid var(--blue);background:#fff;color:var(--blue);border-radius:10px;padding:11px 20px;font-size:16px;font-weight:700}
+  .modebtn.on{background:var(--blue);color:#fff}
+  .setup{margin-bottom:16px}
+  .lbl{font-size:14px;color:var(--muted);margin:0 0 8px}
+  textarea{font-family:inherit;font-size:15px;padding:10px 12px;border:2px solid var(--line);border-radius:8px;width:100%;max-width:520px;resize:vertical}
+  .teams{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:14px;margin-bottom:12px}
+  .tcard{background:var(--card);border-radius:12px;padding:14px;border-top:5px solid var(--teal);position:relative}
+  .tcard input{font-family:inherit;font-size:16px;font-weight:700;color:var(--blue-d);border:2px solid var(--line);border-radius:8px;padding:8px 10px;width:calc(100% - 34px);margin-bottom:8px}
+  .tcard textarea{max-width:none;font-size:14px}
+  .tcard .x{position:absolute;top:14px;right:12px;border:0;background:none;font-size:20px;color:var(--muted)}
+  .ghost{border:2px dashed var(--light);background:#fff;color:var(--blue);border-radius:10px;padding:10px 18px;font-size:15px;font-weight:600}
+  .err{color:var(--bad);font-weight:600;font-size:14px;min-height:18px;margin:0 0 10px}
+  .pill.turn{background:var(--blue);color:#fff}
+  .board{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:14px;margin:6px 0 22px}
+  .bcard{background:var(--card);border-radius:12px;padding:16px;border-top:5px solid var(--teal)}
+  .bcard.win{border-top-color:var(--gold);box-shadow:0 0 0 2px var(--gold) inset}
+  .bcard h4{margin:0 0 4px;color:var(--blue-d);font-size:18px}
+  .bcard .pts{font-size:30px;font-weight:800;color:var(--blue)}
+  .bcard .acc{font-size:13px;color:var(--muted);margin-bottom:8px}
+  .bcard ol{margin:0;padding-left:20px;font-size:14px;line-height:1.7}
+  .hidden{display:none}
+  @media(max-width:860px){.grid{grid-template-columns:1fr}.rounds{grid-template-columns:1fr}h1{font-size:30px}header,main,footer{padding-left:18px;padding-right:18px}.stmt{font-size:20px}}
+</style>
+</head>
+<body>
+<header>
+  <div class="mod">Module 4: KRAs, KPIs and Performance Measures</div>
+</header>
+
+<main>
+  <!-- START -->
+  <section id="start" class="start">
+    <h1>KPI Inspector</h1>
+    <p class="sub">Spot the KRAs, catch the bad KPIs and fix them before they mislead Delta Digital's leadership team.</p>
+    <p style="font-size:15px;line-height:1.55;margin:0">Delta Digital is a fictional e-payments company. Its new performance scorecard is full of mistakes. Play alone, as several individuals taking turns, or as teams. Work through three rounds and 22 items.</p>
+    <div class="rounds">
+      <div class="rcard"><b>Round 1 · KRA or KPI?</b><span>Sort 8 items: is it a result area or a measure? <br><em>Basic</em></span></div>
+      <div class="rcard"><b>Round 2 · Good or bad KPI?</b><span>Judge 8 KPIs. If it is bad, name the test it fails for a bonus point. <br><em>Intermediate</em></span></div>
+      <div class="rcard"><b>Round 3 · Fix the scorecard</b><span>6 e-finance scenarios: pick the best KPI or the best fix. <br><em>Scenario-based</em></span></div>
+    </div>
+    <div class="mode">
+      <button class="modebtn on" data-m="ind">Play as individuals</button>
+      <button class="modebtn" data-m="team">Play as teams</button>
+    </div>
+    <div id="indPanel" class="setup">
+      <p class="lbl">Players, one name per line. Players take turns, one item each. Leave it empty to play alone.</p>
+      <textarea id="players" rows="4" placeholder="Ahmed&#10;Mona&#10;Karim"></textarea>
+    </div>
+    <div id="teamPanel" class="setup hidden">
+      <p class="lbl">Teams take turns. Inside each team, members answer in rotation, so every person plays and scores for the team.</p>
+      <div id="teams" class="teams"></div>
+      <button class="ghost" id="addTeam">+ Add team</button>
+    </div>
+    <div class="field"><label><input type="checkbox" id="timed"> Timed mode (30 seconds per item)</label></div>
+    <p id="err" class="err"></p>
+    <button class="big" id="go">Start the inspection</button>
+  </section>
+
+  <!-- GAME -->
+  <section id="game" class="hidden">
+    <div class="hud">
+      <span class="pill lv" id="round"></span>
+      <span class="pill turn hidden" id="turn"></span>
+      <span class="pill" id="count"></span>
+      <div class="bar"><i id="prog"></i></div>
+      <span class="pill" id="score">Score 0</span>
+      <span class="pill timer hidden" id="timer">30s</span>
+    </div>
+    <div class="grid">
+      <div class="q">
+        <div class="tag" id="tag"></div>
+        <p class="stmt" id="stmt"></p>
+        <p class="ctx" id="ctx"></p>
+        <div class="opts" id="opts"></div>
+        <div id="critWrap" class="hidden">
+          <div class="tag" style="margin-top:18px">Bonus: which test does it fail?</div>
+          <div class="crit" id="crit"></div>
+        </div>
+        <div class="fb" id="fb"></div>
+        <button class="next" id="next">Next</button>
+      </div>
+      <aside class="side">
+        <h3>What makes a good KPI</h3>
+        <ul id="tests"></ul>
+        <div class="rule"><b>Rule of thumb:</b> add a quality KPI next to every speed KPI.</div>
+        <p class="kra-def"><b>KRA</b> (Key Result Area): a broad area where results matter, with no number in it.<br><b>KPI</b> (Key Performance Indicator): a specific measure, with a formula, data source and target, that shows progress in a KRA.</p>
+      </aside>
+    </div>
+  </section>
+
+  <!-- END -->
+  <section id="end" class="hidden end">
+    <h1 id="endTitle">Inspection complete</h1>
+    <div class="score" id="final"></div>
+    <div class="badge" id="badge"></div>
+    <div class="board" id="board"></div>
+    <p style="font-size:15px;line-height:1.55;max-width:860px">A good KPI is <b>linked to strategy</b>, <b>controllable by its owner</b>, has a <b>clear formula and data source</b>, sits in a <b>short list</b>, and is <b>hard to game</b>. A KRA names the area; the KPI tells you how you are doing in it.</p>
+    <button class="big" id="again">Play again</button>
+    <table class="rev" id="rev"></table>
+  </section>
+</main>
+
+<footer><span>ESLSCA University | Executive Education</span><span>e-finance Egypt · Strategic Execution Excellence</span></footer>
+
+<script>
+const $=id=>document.getElementById(id);
+const TESTS=["Linked to strategy","Controllable by the owner","Clear formula and data source","Few in number","Hard to game"];
+
+const R1=[
+ {s:"Customer service excellence",a:"KRA",e:"It names an area where results matter, but there is nothing to count. It is a KRA."},
+ {s:"First-contact resolution rate of 80% or more each month",a:"KPI",e:"It has a measure and a target. It is a KPI under the customer service KRA."},
+ {s:"Reliability of the national e-payment platform",a:"KRA",e:"A broad result area. You still need a KPI such as uptime % to measure it."},
+ {s:"Monthly uptime % of the payment switch, from the monitoring system",a:"KPI",e:"A clear formula and data source: a KPI for the platform reliability KRA."},
+ {s:"Regulatory compliance",a:"KRA",e:"An area of responsibility, not a number. It is a KRA."},
+ {s:"Number of open audit findings older than 90 days",a:"KPI",e:"Countable and time-bound: a KPI for the compliance KRA."},
+ {s:"People development",a:"KRA",e:"A result area. It needs KPIs to show progress."},
+ {s:"% of staff with an agreed development plan by end of Q2",a:"KPI",e:"A percentage with a deadline: a KPI for the people development KRA."}
+];
+
+const R2=[
+ {s:"\"Improve customer happiness\"",c:"Customer Care team KPI",a:"Bad",t:2,e:"There is no formula, no data source and no target. A fix: \"CSAT score from the post-call survey, monthly, target 85%\"."},
+ {s:"\"Average call handling time under 3 minutes\" (the only KPI for agents)",c:"Call center scorecard",a:"Bad",t:4,e:"Agents can hit it by hanging up early, so customer satisfaction falls. Pair it with a quality KPI such as first-contact resolution."},
+ {s:"\"Change in the Central Bank interest rate\"",c:"KPI given to the Operations team",a:"Bad",t:1,e:"Operations cannot control the Central Bank's rate decisions. Measure what the owner can act on, such as transaction processing time."},
+ {s:"\"Transaction success rate = successful ÷ attempted transactions, from switch logs, monthly, target 99.5%\"",c:"Payments Operations KPI",a:"Good",t:-1,e:"It is linked to the platform strategy, controllable by Operations, has a clear formula and source, and is hard to fake."},
+ {s:"A department dashboard with 27 KPIs, all marked \"priority\"",c:"Digital Channels department",a:"Bad",t:3,e:"With 27 priorities there are none. Keep 3 to 7 KPIs per owner, each tied to a strategic objective."},
+ {s:"\"Number of social media posts per month\"",c:"Marketing KPI, while the strategy is to grow merchant acceptance",a:"Bad",t:0,e:"Posting is activity, not a result the strategy needs. A better KPI: \"new active merchants per month\"."},
+ {s:"\"Fraud losses as % of transaction value, from the risk system, monthly, target under 0.05%\"",c:"Risk Management KPI",a:"Good",t:-1,e:"It is strategic, controllable by Risk, clearly defined, sourced from a system and hard to game."},
+ {s:"\"Number of IT support tickets closed per week\"",c:"IT Service Desk KPI",a:"Bad",t:4,e:"Staff can close tickets early and open new ones. Add \"% of tickets reopened within 7 days\" or a user satisfaction check."}
+];
+
+const R3=[
+ {s:"Call times are now short, but customer complaints have doubled. What is the best fix?",c:"The call center KPI is \"short call time\".",o:["Lower the call time target even further","Add first-contact resolution and CSAT next to call time","Remove all KPIs from the call center"],a:1,e:"Rule of thumb: add a quality KPI next to every speed KPI. Speed alone invites gaming."},
+ {s:"Which KPI best fits the Digital Channels KRA?",c:"The strategy is to move government payments from cash to digital channels.",o:["Number of marketing campaigns launched","Website visits per month","% of government payments made through digital channels, monthly"],a:2,e:"It measures the strategic result itself, not the activity around it."},
+ {s:"What is the best KPI for the HR team?",c:"The HR team's current KPI is \"company net profit\".",o:["Time to fill critical roles, from the HR system, target 45 days","Company net profit, but with a higher target","Number of HR meetings held"],a:0,e:"HR cannot control net profit. Time to fill critical roles is controllable, measurable and supports execution."},
+ {s:"How should the Infrastructure team rewrite this KPI?",c:"The KPI reads: \"Improve system performance\".",o:["Make the system faster","API response time at the 95th percentile under 300 ms, from the monitoring tool, weekly","Ensure customers are happy with the system"],a:1,e:"A clear formula, a data source, a target and a frequency turn a wish into a KPI."},
+ {s:"What should leadership do?",c:"The CEO's monthly dashboard has 40 KPIs and meetings run out of time.",o:["Keep 5 to 7 KPIs linked to the strategic objectives and move the rest to team level","Add a summary column to all 40 KPIs","Review the dashboard once a year instead"],a:0,e:"Few in number: a short list keeps leadership attention on what drives the strategy."},
+ {s:"How do you make this KPI hard to game?",c:"Project managers mark milestones \"done\" early to hit the KPI \"% of milestones on time\".",o:["Remove the KPI completely","Count a milestone only when the business owner signs off the deliverable","Ask managers to be more honest"],a:1,e:"Verified data (owner sign-off) closes the loophole while keeping the KPI."}
+];
+
+const ITEMS=[...R1.map(x=>({...x,r:1})),...R2.map(x=>({...x,r:2})),...R3.map(x=>({...x,r:3}))];
+const MAX=R1.length+R2.length*1+R2.filter(x=>x.a==="Bad").length+R3.length;
+
+let i=0,score=0,log=[],timed=false,tLeft=30,tid=null,answered=false;
+let mode="ind",players=[],teams=[];
+const esc=t=>t.replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const itemMax=it=>it.r===2&&it.a==="Bad"?2:1;
+document.querySelectorAll(".modebtn").forEach(b=>b.onclick=()=>{mode=b.dataset.m;
+  document.querySelectorAll(".modebtn").forEach(x=>x.classList.toggle("on",x===b));
+  $("indPanel").classList.toggle("hidden",mode!=="ind");$("teamPanel").classList.toggle("hidden",mode!=="team");$("err").textContent="";});
+function addTeam(name,members){if($("teams").children.length>=6)return;
+  const d=document.createElement("div");d.className="tcard";
+  d.innerHTML=`<input maxlength="30" placeholder="Team name"><button class="x" title="Remove team">×</button><textarea rows="4" placeholder="Members, one per line"></textarea>`;
+  d.querySelector("input").value=name||"";d.querySelector("textarea").value=members||"";
+  d.querySelector(".x").onclick=()=>{if($("teams").children.length>2)d.remove();};
+  $("teams").append(d);}
+addTeam("Team Falcons","");addTeam("Team Eagles","");
+$("addTeam").onclick=()=>addTeam("Team "+($("teams").children.length+1),"");
+const lines=t=>t.split("\n").map(x=>x.trim()).filter(Boolean);
+function setup(){players=[];teams=[];
+  if(mode==="ind"){const n=lines($("players").value);(n.length?n:["Player"]).forEach(x=>players.push({name:x,team:-1,pts:0,max:0}));return true;}
+  const cards=[...$("teams").children];
+  for(const [k,c] of cards.entries()){const tn=c.querySelector("input").value.trim()||("Team "+(k+1));
+    let m=lines(c.querySelector("textarea").value);if(!m.length)m=[tn+" member"];
+    const t={name:tn,pts:0,max:0,members:[]};
+    m.forEach(x=>{t.members.push(players.length);players.push({name:x,team:k,pts:0,max:0});});teams.push(t);}
+  if(teams.length<2){$("err").textContent="Add at least two teams.";return false;}
+  return true;}
+function current(){if(mode==="team"){const T=teams.length,t=teams[i%T],m=t.members[Math.floor(i/T)%t.members.length];return {p:players[m],t};}
+  return {p:players[i%players.length],t:null};}
+function who(){const c=current();return c.t?`${c.p.name} (${c.t.name})`:c.p.name;}
+function award(n){score+=n;const c=current();c.p.pts+=n;if(c.t)c.t.pts+=n;}
+function standings(){if(mode==="team")return teams.map(t=>`${t.name} ${t.pts}`).join(" · ");
+  if(players.length>1)return players.map(p=>`${p.name} ${p.pts}`).join(" · ");return `Score ${score} / ${MAX}`;}
+
+$("tests").innerHTML=TESTS.map((t,k)=>`<li id="t${k}"><span class="dot"></span>${t}</li>`).join("");
+
+$("go").onclick=()=>{if(!setup())return;timed=$("timed").checked;i=0;score=0;log=[];$("start").classList.add("hidden");$("end").classList.add("hidden");$("game").classList.remove("hidden");show();};
+$("again").onclick=()=>{$("end").classList.add("hidden");$("start").classList.remove("hidden");};
+$("next").onclick=()=>{i++; i<ITEMS.length?show():finish();};
+
+function setHud(it){
+  const names={1:"Round 1 · KRA or KPI?",2:"Round 2 · Good or bad KPI?",3:"Round 3 · Fix the scorecard"};
+  $("round").textContent=names[it.r];
+  $("count").textContent=`Item ${i+1} of ${ITEMS.length}`;
+  $("prog").style.width=(i/ITEMS.length*100)+"%";
+  $("score").textContent=standings();
+  const c=current(),multi=mode==="team"||players.length>1;
+  $("turn").classList.toggle("hidden",!multi);
+  if(multi){$("turn").textContent=c.t?`Turn: ${c.t.name} · ${c.p.name}`:`Turn: ${c.p.name}`;c.p.max+=itemMax(it);if(c.t)c.t.max+=itemMax(it);}
+}
+
+function show(){
+  const it=ITEMS[i];answered=false;setHud(it);
+  document.querySelectorAll(".side li").forEach(l=>l.classList.remove("hit"));
+  $("fb").className="fb";$("fb").innerHTML="";$("next").classList.remove("show");
+  $("critWrap").classList.add("hidden");$("crit").innerHTML="";
+  $("ctx").textContent=it.c||"";$("ctx").style.display=it.c?"block":"none";
+  $("stmt").textContent=it.s;
+  const opts=$("opts");opts.innerHTML="";
+  if(it.r===1){$("tag").textContent="Is this a KRA or a KPI?";opts.className="opts row";["KRA","KPI"].forEach(v=>opts.append(btn(v,()=>ans1(v))));}
+  if(it.r===2){$("tag").textContent="Good KPI or bad KPI?";opts.className="opts row";["Good","Bad"].forEach(v=>opts.append(btn(v+" KPI",()=>ans2(v))));}
+  if(it.r===3){$("tag").textContent="Scenario";opts.className="opts";it.o.forEach((v,k)=>opts.append(btn(v,()=>ans3(k))));}
+  startTimer();
+}
+function btn(t,f){const b=document.createElement("button");b.className="opt";b.textContent=t;b.onclick=f;return b;}
+function lock(){document.querySelectorAll("#opts .opt").forEach(b=>b.disabled=true);}
+function mark(text,ok){document.querySelectorAll("#opts .opt").forEach(b=>{if(b.textContent===text)b.classList.add(ok?"ok":"no");});}
+function fb(ok,msg,extra){const f=$("fb");f.className="fb show "+(ok?"good":"bad");f.innerHTML=`<b class="v">${ok?"Correct!":"Not quite."}</b>${extra||""}${msg}`;}
+function done(){answered=true;stopTimer();$("score").textContent=standings();$("next").textContent=i===ITEMS.length-1?"See results":"Next";$("next").classList.add("show");}
+
+function ans1(v){const it=ITEMS[i];lock();const ok=v===it.a;if(ok)award(1);mark(v,ok);if(!ok)mark(it.a,true);
+  fb(ok,it.e,ok?"":`It is a <b>${it.a}</b>. `);log.push({by:who(),s:it.s,ok,ans:it.a});done();}
+
+function ans2(v){const it=ITEMS[i];lock();const ok=v===it.a;mark(v+" KPI",ok);if(!ok)mark(it.a+" KPI",true);
+  if(ok)award(1);
+  if(it.a==="Good"){if(ok)TESTS.forEach((_,k)=>$("t"+k).classList.add("hit"));fb(ok,it.e);log.push({by:who(),s:it.s,ok,ans:"Good KPI"});done();return;}
+  if(!ok){$("t"+it.t).classList.add("hit");fb(false,it.e,`It is a <b>bad KPI</b>: it fails <b>${TESTS[it.t]}</b>. `);log.push({by:who(),s:it.s,ok:false,ans:"Bad: "+TESTS[it.t]});done();return;}
+  // bonus step
+  stopTimer();
+  $("critWrap").classList.remove("hidden");
+  TESTS.forEach((t,k)=>{const b=btn(t,()=>{document.querySelectorAll("#crit .opt").forEach(x=>x.disabled=true);
+    const ok2=k===it.t;if(ok2)award(1);b.classList.add(ok2?"ok":"no");
+    if(!ok2)document.querySelectorAll("#crit .opt")[it.t].classList.add("ok");
+    $("t"+it.t).classList.add("hit");
+    fb(true,it.e,ok2?`Bonus point: it fails <b>${TESTS[it.t]}</b>. `:`It is bad, but the main problem is <b>${TESTS[it.t]}</b>. `);
+    log.push({by:who(),s:it.s,ok:ok2,ans:"Bad: "+TESTS[it.t]});done();});$("crit").append(b);});
+}
+
+function ans3(k){const it=ITEMS[i];lock();const ok=k===it.a;if(ok)award(1);
+  const bs=document.querySelectorAll("#opts .opt");bs[k].classList.add(ok?"ok":"no");bs[it.a].classList.add("ok");
+  fb(ok,it.e);log.push({by:who(),s:it.s,ok,ans:it.o[it.a]});done();}
+
+function startTimer(){stopTimer();if(!timed){$("timer").classList.add("hidden");return;}
+  tLeft=30;const t=$("timer");t.classList.remove("hidden","low");t.textContent=tLeft+"s";
+  tid=setInterval(()=>{tLeft--;t.textContent=tLeft+"s";if(tLeft<=10)t.classList.add("low");
+    if(tLeft<=0){stopTimer();timeout();}},1000);}
+function stopTimer(){if(tid){clearInterval(tid);tid=null;}}
+function timeout(){if(answered)return;const it=ITEMS[i];lock();
+  document.querySelectorAll("#crit .opt").forEach(x=>x.disabled=true);
+  const right=it.r===1?it.a:it.r===2?(it.a==="Good"?"Good KPI":"Bad: "+TESTS[it.t]):it.o[it.a];
+  const f=$("fb");f.className="fb show bad";f.innerHTML=`<b class="v">Time is up.</b>The answer: <b>${right}</b>. ${it.e}`;
+  log.push({by:who(),s:it.s,ok:false,ans:right});done();}
+
+function finish(){stopTimer();$("game").classList.add("hidden");$("end").classList.remove("hidden");
+  $("endTitle").textContent="Inspection complete";
+  const badge=p=>p>=.85?"Master KPI Inspector":p>=.65?"Senior KPI Inspector":p>=.45?"KPI Inspector in training":"Back to the scorecard workshop";
+  const pc=(a,b)=>b?Math.round(a/b*100):0;
+  const multi=mode==="team"||players.length>1;
+  $("board").innerHTML="";
+  if(!multi){$("final").textContent=`${score} / ${MAX}`;$("badge").textContent=badge(score/MAX);}
+  else if(mode==="team"){
+    const ts=[...teams].sort((a,b)=>b.pts-a.pts||pc(b.pts,b.max)-pc(a.pts,a.max));
+    const mvp=[...players].sort((a,b)=>b.pts-a.pts)[0];
+    $("final").textContent=`${ts[0].name} wins`;$("badge").textContent=`MVP: ${mvp.name} (${teams[mvp.team].name}) · ${mvp.pts} pts`;
+    $("board").innerHTML=ts.map((t,k)=>`<div class="bcard${k===0?" win":""}"><h4>${k+1}. ${esc(t.name)}</h4><div class="pts">${t.pts} ${t.pts===1?"pt":"pts"}</div><div class="acc">${pc(t.pts,t.max)}% accuracy · ${badge(t.pts/(t.max||1))}</div><ol>${t.members.map(m=>players[m]).sort((a,b)=>b.pts-a.pts).map(p=>`<li>${esc(p.name)}: ${p.pts} of ${p.max} pts</li>`).join("")}</ol></div>`).join("");}
+  else{const ps=[...players].sort((a,b)=>b.pts-a.pts);
+    $("final").textContent=`${ps[0].name} wins`;$("badge").textContent=badge(ps[0].pts/(ps[0].max||1));
+    $("board").innerHTML=ps.map((p,k)=>`<div class="bcard${k===0?" win":""}"><h4>${k+1}. ${esc(p.name)}</h4><div class="pts">${p.pts} ${p.pts===1?"pt":"pts"}</div><div class="acc">${p.pts} of ${p.max} possible · ${pc(p.pts,p.max)}% · ${badge(p.pts/(p.max||1))}</div></div>`).join("");}
+  $("rev").innerHTML="<tr><th>#</th><th>Answered by</th><th>Item</th><th>Result</th><th>Correct answer</th></tr>"+
+    log.map((l,k)=>`<tr><td>${k+1}</td><td>${esc(l.by)}</td><td>${l.s}</td><td class="${l.ok?"y":"n"}">${l.ok?"✓":"✗"}</td><td>${l.ans}</td></tr>`).join("");}
+</script>
+</body>
+</html>
